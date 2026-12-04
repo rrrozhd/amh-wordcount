@@ -157,6 +157,17 @@ class CliTests(unittest.TestCase):
                 self.assertEqual(result.stdout, b"")
                 self.assertIn(b"usage:", result.stderr)
 
+    def test_invalid_option_usage_text_unchanged(self):
+        for args in (["--top", "0"], ["--json", "a", "b"]):
+            with self.subTest(args=args):
+                result = run(args)
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, b"")
+                self.assertEqual(
+                    result.stderr.decode(),
+                    "usage: python wc.py [--top N] [--json] [FILE]\n",
+                )
+
     @unittest.skipIf(shutil.which("wc") is None, "system wc not available")
     def test_matches_system_wc_for_ascii(self):
         for name, data in CASES.items():
@@ -277,13 +288,15 @@ class LinesCliTests(unittest.TestCase):
                 result = run(args)
                 self.assertEqual(result.returncode, 2)
                 self.assertEqual(result.stdout, b"")
-                self.assertTrue(result.stderr.startswith(b"usage:"))
+                self.assertEqual(
+                    result.stderr, b"usage: python wc.py [--lines] [FILE]\n"
+                )
 
     def test_multiple_files_is_a_usage_error(self):
         result = run(["--lines", "a", "b"])
         self.assertEqual(result.returncode, 2)
         self.assertEqual(result.stdout, b"")
-        self.assertTrue(result.stderr.startswith(b"usage:"))
+        self.assertEqual(result.stderr, b"usage: python wc.py [--lines] [FILE]\n")
 
 
 class LegacyArgumentTests(unittest.TestCase):

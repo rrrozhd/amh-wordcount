@@ -44,7 +44,8 @@ def top_words(data, n):
     return ranked[:n]
 
 
-OPTIONS_USAGE = "usage: python wc.py [--lines] [--top N] [--json] [FILE]"
+OPTIONS_USAGE = "usage: python wc.py [--top N] [--json] [FILE]"
+LINES_USAGE = "usage: python wc.py [--lines] [FILE]"
 
 
 def _uses_options(args):
@@ -105,11 +106,12 @@ def _read(path):
 def _main_with_options(args):
     parsed = _parse_options(args)
     if parsed is None:
-        print(OPTIONS_USAGE, file=sys.stderr)
+        usage = LINES_USAGE if any(a == "--lines" for a in args) else OPTIONS_USAGE
+        print(usage, file=sys.stderr)
         return 2
     top, path, as_json, line_only = parsed
     if line_only and (as_json or top is not None):
-        print(OPTIONS_USAGE, file=sys.stderr)
+        print(LINES_USAGE, file=sys.stderr)
         return 2
     data, status = _read(path)
     if status is not None:
