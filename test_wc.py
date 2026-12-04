@@ -231,6 +231,61 @@ class TopCliTests(unittest.TestCase):
                 self.assertTrue(result.stderr.startswith(b"usage:"))
 
 
+class LinesCliTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def write(self, data):
+        path = os.path.join(self.tmp.name, "input.txt")
+        with open(path, "wb") as f:
+            f.write(data)
+        return path
+
+    def test_file_prints_only_line_count(self):
+        path = self.write(b"one two\nthree\nfour")
+        for args in (["--lines", path], [path, "--lines"]):
+            with self.subTest(args=args):
+                result = run(args)
+                self.assertEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, b"2\n")
+                self.assertEqual(result.stderr, b"")
+
+    def test_stdin_prints_only_line_count(self):
+        result = run(["--lines"], stdin=b"one\ntwo\n")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, b"2\n")
+        self.assertEqual(result.stderr, b"")
+
+    def test_empty_stdin_prints_zero(self):
+        result = run(["--lines"])
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, b"0\n")
+        self.assertEqual(result.stderr, b"")
+
+    def test_missing_file(self):
+        path = os.path.join(self.tmp.name, "does-not-exist.txt")
+        result = run(["--lines", path])
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, b"")
+        self.assertIn(path, result.stderr.decode())
+
+    def test_combinations_with_other_options_are_usage_errors(self):
+        for args in (["--lines", "--json"], ["--json", "--lines"],
+                     ["--lines", "--top", "3"], ["--top", "3", "--lines"]):
+            with self.subTest(args=args):
+                result = run(args)
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, b"")
+                self.assertTrue(result.stderr.startswith(b"usage:"))
+
+    def test_multiple_files_is_a_usage_error(self):
+        result = run(["--lines", "a", "b"])
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, b"")
+        self.assertTrue(result.stderr.startswith(b"usage:"))
+
+
 class LegacyArgumentTests(unittest.TestCase):
     def test_two_files_keep_original_usage(self):
         result = run(["a", "b"])

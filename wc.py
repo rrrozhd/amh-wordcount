@@ -7,6 +7,8 @@ Usage:
                         prints the N most frequent words as "COUNT WORD" lines
     python wc.py --json [--top N] [FILE]
                         prints counts and optional top words as one JSON object
+    python wc.py --lines [FILE]
+                        prints only the line count
 """
 
 import json
@@ -42,18 +44,21 @@ def top_words(data, n):
     return ranked[:n]
 
 
-OPTIONS_USAGE = "usage: python wc.py [--top N] [--json] [FILE]"
+OPTIONS_USAGE = "usage: python wc.py [--lines] [--top N] [--json] [FILE]"
 
 
 def _uses_options(args):
-    return any(a in ("--top", "--json") or a.startswith("--top=") for a in args)
+    return any(
+        a in ("--lines", "--top", "--json") or a.startswith("--top=") for a in args
+    )
 
 
 def _parse_options(args):
-    """Return (top, path, as_json) for option arguments, or None if invalid."""
+    """Return (top, path, as_json, line_only) or None if invalid."""
     top = None
     path = None
     as_json = False
+    line_only = False
     i = 0
     while i < len(args):
         arg = args[i]
@@ -75,12 +80,14 @@ def _parse_options(args):
                 return None
         elif arg == "--json":
             as_json = True
+        elif arg == "--lines":
+            line_only = True
         elif path is None:
             path = arg
         else:
             return None
         i += 1
-    return top, path, as_json
+    return top, path, as_json, line_only
 
 
 def _read(path):
@@ -100,10 +107,16 @@ def _main_with_options(args):
     if parsed is None:
         print(OPTIONS_USAGE, file=sys.stderr)
         return 2
-    top, path, as_json = parsed
+    top, path, as_json, line_only = parsed
+    if line_only and (as_json or top is not None):
+        print(OPTIONS_USAGE, file=sys.stderr)
+        return 2
     data, status = _read(path)
     if status is not None:
         return status
+    if line_only:
+        print(count(data)[0])
+        return 0
     if as_json:
         lines, words, chars = count(data)
         result = {"lines": lines, "words": words, "chars": chars, "file": path}
