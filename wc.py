@@ -3,6 +3,8 @@
 Usage:
     python wc.py FILE   prints "LINES WORDS CHARS FILE"
     python wc.py        reads standard input and prints "LINES WORDS CHARS"
+    python wc.py --words [FILE]
+                        prints only the word count
     python wc.py --top N [FILE]
                         prints the N most frequent words as "COUNT WORD" lines
     python wc.py --json [--top N] [FILE]
@@ -118,6 +120,17 @@ def _main_with_options(args):
 
 def main(argv=None):
     args = sys.argv[1:] if argv is None else argv
+    if "--words" in args:
+        paths = [arg for arg in args if arg != "--words"]
+        if (args.count("--words") != 1 or len(paths) > 1
+                or "--lines" in paths or _uses_options(paths)):
+            print("usage: python wc.py --words [FILE]", file=sys.stderr)
+            return 2
+        data, status = _read(paths[0] if paths else None)
+        if status is not None:
+            return status
+        print(count(data)[1])
+        return 0
     if _uses_options(args):
         return _main_with_options(args)
     if len(args) > 1:
