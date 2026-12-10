@@ -7,6 +7,8 @@ Usage:
                         prints the N most frequent words as "COUNT WORD" lines
     python wc.py --json [--top N] [FILE]
                         prints counts and optional top words as one JSON object
+    python wc.py --chars [FILE]
+                        prints only the character count
 """
 
 import json
@@ -116,8 +118,27 @@ def _main_with_options(args):
     return 0
 
 
+CHARS_USAGE = "usage: python wc.py --chars [FILE]"
+
+
+def _main_chars(args):
+    """Print only the character count; --chars takes at most one FILE."""
+    rest = list(args)
+    rest.remove("--chars")
+    if len(rest) > 1 or "--chars" in rest or _uses_options(rest):
+        print(CHARS_USAGE, file=sys.stderr)
+        return 2
+    data, status = _read(rest[0] if rest else None)
+    if status is not None:
+        return status
+    print(count(data)[2])
+    return 0
+
+
 def main(argv=None):
     args = sys.argv[1:] if argv is None else argv
+    if "--chars" in args:
+        return _main_chars(args)
     if _uses_options(args):
         return _main_with_options(args)
     if len(args) > 1:

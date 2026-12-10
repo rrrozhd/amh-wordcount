@@ -248,5 +248,73 @@ class LegacyArgumentTests(unittest.TestCase):
         self.assertEqual(result.stdout.decode(), "1 2 4 -x\n")
 
 
+class CharsCliTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def write(self, data):
+        path = os.path.join(self.tmp.name, "input.txt")
+        with open(path, "wb") as f:
+            f.write(data)
+        return path
+
+    def test_file(self):
+        path = self.write("héllo wörld\n".encode("utf-8"))
+        for args in (["--chars", path], [path, "--chars"]):
+            with self.subTest(args=args):
+                result = run(args)
+                self.assertEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, b"12\n")
+                self.assertEqual(result.stderr, b"")
+
+    def test_stdin(self):
+        result = run(["--chars"], b"one two\nthree")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, b"13\n")
+
+    def test_matches_plain_third_count(self):
+        for name, data in CASES.items():
+            with self.subTest(name):
+                result = run(["--chars"], data)
+                self.assertEqual(result.stdout.decode(), f"{count(data)[2]}\n")
+
+    def test_empty_input(self):
+        self.assertEqual(run(["--chars"], b"").stdout, b"0\n")
+        self.assertEqual(run(["--chars", self.write(b"")]).stdout, b"0\n")
+
+    def test_missing_file(self):
+        result = run(["--chars", os.path.join(self.tmp.name, "nope")])
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, b"")
+        self.assertNotEqual(result.stderr, b"")
+
+    def test_invalid_combinations(self):
+        cases = [
+            ["--chars", "--json"],
+            ["--json", "--chars", "F"],
+            ["--chars", "--top", "2"],
+            ["--top=2", "--chars"],
+            ["--chars", "--top"],
+            ["--chars", "--chars"],
+            ["--chars", "F", "F"],
+        ]
+        for args in cases:
+            with self.subTest(args=args):
+                result = run(args)
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, b"")
+                self.assertEqual(
+                    result.stderr.decode(), "usage: python wc.py --chars [FILE]\n"
+                )
+
+    def test_other_usage_text_unchanged(self):
+        expected = "usage: python wc.py [--top N] [--json] [FILE]\n"
+        for args in (["--top", "0"], ["--json", "a", "b"]):
+            with self.subTest(args=args):
+                self.assertEqual(run(args).stderr.decode(), expected)
+        self.assertEqual(run(["a", "b"]).stderr.decode(), "usage: python wc.py [FILE]\n")
+
+
 if __name__ == "__main__":
     unittest.main()
