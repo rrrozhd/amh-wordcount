@@ -25,3 +25,9 @@ options, `main()` retains the original argument handling and output.
 
 Argument errors return 2 and file errors return 1, with diagnostics on stderr.
 There are no dependencies to install or build steps: run `wc.py` directly.
+
+## Exit codes
+
+- `0`: success.
+- `1`: the file is missing or cannot be read; the error goes to stderr.
+- `2`: usage error (too many arguments, or an invalid `--top`/`--json` combination such as a missing, non-integer or non-positive N, a repeated `--top`, or more than one file); the usage line goes to stderr.
