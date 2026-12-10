@@ -7,6 +7,8 @@ Usage:
                         prints the N most frequent words as "COUNT WORD" lines
     python wc.py --json [--top N] [FILE]
                         prints counts and optional top words as one JSON object
+    python wc.py --unique [FILE]
+                        prints the number of distinct words
 """
 
 import json
@@ -42,18 +44,28 @@ def top_words(data, n):
     return ranked[:n]
 
 
-OPTIONS_USAGE = "usage: python wc.py [--top N] [--json] [FILE]"
+def unique_words(data):
+    """Return the number of distinct words in raw bytes.
+
+    Words are split and lowercased exactly as top_words() does.
+    """
+    return len({t.decode("utf-8", errors="replace").lower() for t in data.split()})
+
+
+OPTIONS_USAGE = "usage: python wc.py [--top N] [--json] [FILE]\n       python wc.py --unique [FILE]"
 
 
 def _uses_options(args):
-    return any(a in ("--top", "--json") or a.startswith("--top=") for a in args)
+    return any(a in ("--top", "--json", "--unique") or a.startswith("--top=")
+               for a in args)
 
 
 def _parse_options(args):
-    """Return (top, path, as_json) for option arguments, or None if invalid."""
+    """Return (top, path, as_json, unique) for option arguments, or None if invalid."""
     top = None
     path = None
     as_json = False
+    unique = False
     i = 0
     while i < len(args):
         arg = args[i]
@@ -75,12 +87,14 @@ def _parse_options(args):
                 return None
         elif arg == "--json":
             as_json = True
+        elif arg == "--unique":
+            unique = True
         elif path is None:
             path = arg
         else:
             return None
         i += 1
-    return top, path, as_json
+    return top, path, as_json, unique
 
 
 def _read(path):
@@ -100,11 +114,17 @@ def _main_with_options(args):
     if parsed is None:
         print(OPTIONS_USAGE, file=sys.stderr)
         return 2
-    top, path, as_json = parsed
+    top, path, as_json, unique = parsed
+    if unique and (top is not None or as_json):
+        print("wc.py: --unique cannot be combined with --top or --json",
+              file=sys.stderr)
+        return 2
     data, status = _read(path)
     if status is not None:
         return status
-    if as_json:
+    if unique:
+        print(unique_words(data))
+    elif as_json:
         lines, words, chars = count(data)
         result = {"lines": lines, "words": words, "chars": chars, "file": path}
         if top is not None:
