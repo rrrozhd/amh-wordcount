@@ -8,6 +8,7 @@ python wc.py input.txt                 # LINES WORDS CHARS FILE
 python wc.py --top 3 input.txt          # one COUNT WORD line per ranked word
 python wc.py --json input.txt           # one JSON object with counts and file
 python wc.py --json --top 3 input.txt   # also include top: [[word, count], ...]
+python wc.py --longest-line input.txt  # length of the longest line, in characters
 python -m unittest
 ```
 
@@ -16,6 +17,10 @@ Omit the file to read standard input; JSON then uses `"file": null`.
 whitespace, decoded as UTF-8 with replacement for invalid bytes, and lowercased
 for ranking. Punctuation stays attached. Ranking is by descending frequency,
 then alphabetical order; fewer than N distinct words yields fewer entries.
+
+`--longest-line` prints only the length of the longest line (newline excluded,
+carriage returns counted); empty input prints 0. It cannot be combined with
+`--top` or `--json` (exit 2).
 
 Lines count newline bytes; characters count decoded UTF-8 characters, preserving
 both characters in CRLF. `count()` owns these existing semantics. The option
