@@ -8,8 +8,13 @@ python wc.py input.txt                 # LINES WORDS CHARS FILE
 python wc.py --top 3 input.txt          # one COUNT WORD line per ranked word
 python wc.py --json input.txt           # one JSON object with counts and file
 python wc.py --json --top 3 input.txt   # also include top: [[word, count], ...]
+python wc.py --unique input.txt         # only the number of distinct words
 python -m unittest
 ```
+
+`--unique` uses the same word rule as `--top` (lowercased, split on ASCII
+whitespace), prints `0` for empty input, and cannot be combined with `--top`
+or `--json` (exit 2).
 
 Omit the file to read standard input; JSON then uses `"file": null`.
 `--top N` (or `--top=N`) requires a positive integer. Words are split on ASCII

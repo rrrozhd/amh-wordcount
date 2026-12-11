@@ -6,7 +6,7 @@ import sys
 import tempfile
 import unittest
 
-from wc import count, top_words
+from wc import count, top_words, unique_words
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WC_PY = os.path.join(HERE, "wc.py")
@@ -229,6 +229,48 @@ class TopCliTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 2)
                 self.assertEqual(result.stdout, b"")
                 self.assertTrue(result.stderr.startswith(b"usage:"))
+
+
+class UniqueTests(unittest.TestCase):
+    def test_unique_words_function(self):
+        self.assertEqual(unique_words(b"The the THE cat\n"), 2)
+        self.assertEqual(unique_words(b""), 0)
+
+    def test_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "in.txt")
+            with open(path, "wb") as f:
+                f.write(b"a B b\nA c\n")
+            result = run(["--unique", path])
+            missing = run(["--unique", os.path.join(tmp, "nope")])
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, b"3\n")
+        self.assertEqual(result.stderr, b"")
+        self.assertEqual(missing.returncode, 1)
+        self.assertEqual(missing.stdout, b"")
+        self.assertIn(b"nope", missing.stderr)
+
+    def test_stdin(self):
+        result = run(["--unique"], stdin=b"x y\nX z\n")
+        self.assertEqual((result.returncode, result.stdout), (0, b"3\n"))
+
+    def test_empty_input(self):
+        result = run(["--unique"])
+        self.assertEqual((result.returncode, result.stdout), (0, b"0\n"))
+
+    def test_refused_combinations(self):
+        for args in (["--unique", "--top", "2"], ["--json", "--unique"],
+                     ["--unique", "--top=1", "--json"]):
+            with self.subTest(args):
+                result = run(args, stdin=b"a b\n")
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, b"")
+                self.assertIn(b"--unique", result.stderr)
+
+    def test_invalid_arguments(self):
+        result = run(["--unique", "a", "b"])
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, b"")
 
 
 class VersionTests(unittest.TestCase):

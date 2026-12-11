@@ -13,6 +13,8 @@ Usage:
                         prints "wc.py 1.0"
     python wc.py --json [--top N] [FILE]
                         prints counts and optional top words as one JSON object
+    python wc.py --unique [FILE]
+                        prints the number of distinct words
     python wc.py --min-length N [--top N] [--json] [FILE]
                         counts only words of at least N characters
     python wc.py --help prints this usage and exits
@@ -61,21 +63,32 @@ def top_words(data, n, min_length=1):
     return ranked[:n]
 
 
-OPTIONS_USAGE = "usage: python wc.py [--top N] [--json] [--min-length N] [FILE]"
+def unique_words(data, min_length=1):
+    """Return the number of distinct words in raw bytes.
+
+    Words are split and lowercased exactly as top_words() does.
+    """
+    return len({t.decode("utf-8", errors="replace").lower()
+                for t in _words(data, min_length)})
+
+
+OPTIONS_USAGE = ("usage: python wc.py [--top N] [--json] [--min-length N] [FILE]\n"
+                 "       python wc.py --unique [--min-length N] [FILE]")
 
 
 def _uses_options(args):
-    return any(a in ("--top", "--json", "--min-length") or a.startswith(
-        ("--top=", "--min-length=")) for a in args)
+    return any(a in ("--top", "--json", "--min-length", "--unique")
+               or a.startswith(("--top=", "--min-length=")) for a in args)
 
 
 def _parse_options(args):
-    """Return (top, path, as_json, min_length) for option arguments, or None
-    if invalid."""
+    """Return (top, path, as_json, min_length, unique) for option arguments,
+    or None if invalid."""
     top = None
     min_length = None
     path = None
     as_json = False
+    unique = False
     i = 0
     while i < len(args):
         arg = args[i]
@@ -113,12 +126,14 @@ def _parse_options(args):
                 return None
         elif arg == "--json":
             as_json = True
+        elif arg == "--unique":
+            unique = True
         elif path is None:
             path = arg
         else:
             return None
         i += 1
-    return top, path, as_json, min_length
+    return top, path, as_json, min_length, unique
 
 
 def _read(path):
@@ -138,11 +153,18 @@ def _main_with_options(args):
     if parsed is None:
         print(OPTIONS_USAGE, file=sys.stderr)
         return 2
-    top, path, as_json, min_length = parsed
+    top, path, as_json, min_length, unique = parsed
+    if unique and (top is not None or as_json):
+        print("wc.py: --unique cannot be combined with --top or --json",
+              file=sys.stderr)
+        return 2
     min_length = 1 if min_length is None else min_length
     data, status = _read(path)
     if status is not None:
         return status
+    if unique:
+        print(unique_words(data, min_length))
+        return 0
     if as_json:
         lines, words, chars = count(data, min_length)
         result = {"lines": lines, "words": words, "chars": chars, "file": path}
