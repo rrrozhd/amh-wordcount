@@ -15,6 +15,7 @@ Usage:
                         prints counts and optional top words as one JSON object
     python wc.py --min-length N [--top N] [--json] [FILE]
                         counts only words of at least N characters
+    python wc.py --help prints this usage and exits
 """
 
 import json
@@ -158,6 +159,9 @@ def _main_with_options(args):
 
 def main(argv=None):
     args = sys.argv[1:] if argv is None else argv
+    if "--help" in args:
+        print(__doc__.rstrip())
+        return 0
     if "--version" in args:
         print("wc.py 1.0")
         return 0

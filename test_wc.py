@@ -243,6 +243,16 @@ class VersionTests(unittest.TestCase):
         self.assertEqual(r.stdout, b"wc.py 1.0\n")
 
 
+class HelpTests(unittest.TestCase):
+    def test_help_names_every_option_and_exits_zero(self):
+        r = run(["--help"])
+        self.assertEqual(r.returncode, 0)
+        out = r.stdout.decode()
+        for name in ("--top", "--json", "--bytes", "--min-length",
+                     "--version", "--help", "FILE"):
+            self.assertIn(name, out)
+
+
 class BytesTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
