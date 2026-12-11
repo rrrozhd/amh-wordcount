@@ -325,10 +325,33 @@ class MinLengthTests(unittest.TestCase):
 
 
 class LegacyArgumentTests(unittest.TestCase):
-    def test_two_files_keep_original_usage(self):
-        result = run(["a", "b"])
-        self.assertEqual(result.returncode, 2)
-        self.assertEqual(result.stderr.decode(), "usage: python wc.py [FILE]\n")
+    def test_two_files_print_lines_and_total(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            a = os.path.join(tmp, "a.txt")
+            b = os.path.join(tmp, "b.txt")
+            with open(a, "wb") as f:
+                f.write(b"one two\n")
+            with open(b, "wb") as f:
+                f.write(b"three\nfour five six\n")
+            result = run([a, b])
+            self.assertEqual(result.returncode, 0)
+            self.assertEqual(result.stdout.decode(),
+                             f"1 2 8 {a}\n2 4 20 {b}\n3 6 28 total\n")
+            self.assertEqual(result.stderr, b"")
+            single = run([a]).stdout.decode()
+            self.assertNotIn("total", single)
+
+    def test_missing_file_among_several(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            a = os.path.join(tmp, "a.txt")
+            missing = os.path.join(tmp, "nope.txt")
+            with open(a, "wb") as f:
+                f.write(b"one two\n")
+            result = run([missing, a])
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(result.stdout.decode(),
+                             f"1 2 8 {a}\n1 2 8 total\n")
+            self.assertIn(missing, result.stderr.decode())
 
     def test_dash_prefixed_filename_is_still_a_file(self):
         with tempfile.TemporaryDirectory() as tmp:
