@@ -9,6 +9,8 @@ Usage:
                         prints the N most frequent words as "COUNT WORD" lines
     python wc.py --bytes [FILE]
                         prints only the byte count
+    python wc.py --version
+                        prints "wc.py 1.0"
     python wc.py --json [--top N] [FILE]
                         prints counts and optional top words as one JSON object
     python wc.py --min-length N [--top N] [--json] [FILE]
@@ -156,6 +158,9 @@ def _main_with_options(args):
 
 def main(argv=None):
     args = sys.argv[1:] if argv is None else argv
+    if "--version" in args:
+        print("wc.py 1.0")
+        return 0
     if "--bytes" in args:
         rest = [a for a in args if a != "--bytes"]
         if len(args) - len(rest) > 1 or len(rest) > 1 or _uses_options(rest):

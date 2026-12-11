@@ -231,6 +231,18 @@ class TopCliTests(unittest.TestCase):
                 self.assertTrue(result.stderr.startswith(b"usage:"))
 
 
+class VersionTests(unittest.TestCase):
+    def test_version_output_and_exit_code(self):
+        r = run(["--version"])
+        self.assertEqual(r.returncode, 0)
+        self.assertEqual(r.stdout, b"wc.py 1.0\n")
+        self.assertEqual(r.stderr, b"")
+
+    def test_version_ignores_stdin(self):
+        r = run(["--version"], stdin=b"some words here\n")
+        self.assertEqual(r.stdout, b"wc.py 1.0\n")
+
+
 class BytesTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
