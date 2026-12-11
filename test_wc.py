@@ -274,6 +274,56 @@ class BytesTests(unittest.TestCase):
                 self.assertTrue(result.stderr.startswith(b"usage:"))
 
 
+class MinLengthTests(unittest.TestCase):
+    TEXT = "a bb ccc dddd héé\nee ffff\n".encode("utf-8")
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.path = os.path.join(self.tmp.name, "f.txt")
+        with open(self.path, "wb") as f:
+            f.write(self.TEXT)
+
+    def test_count_function(self):
+        self.assertEqual(count(self.TEXT)[1], 7)
+        self.assertEqual(count(self.TEXT, 3)[1], 4)
+        self.assertEqual(count(self.TEXT, 3)[0], 2)
+        self.assertEqual(count(self.TEXT, 3)[2], count(self.TEXT)[2])
+        self.assertEqual(count(self.TEXT, 99)[1], 0)
+
+    def test_file_plain(self):
+        result = run(["--min-length", "3", self.path])
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout.decode(), f"2 4 {len(self.TEXT.decode())} {self.path}\n")
+
+    def test_stdin_and_equals_form(self):
+        result = run(["--min-length=4"], stdin=self.TEXT)
+        self.assertEqual(result.stdout.decode().split(), ["2", "2", "26"])
+
+    def test_multibyte_length_is_in_characters(self):
+        self.assertEqual(count("éé ab\n".encode(), 2)[1], 2)
+        self.assertEqual(count("éé ab\n".encode(), 3)[1], 0)
+
+    def test_json(self):
+        result = run(["--json", "--min-length", "4", self.path])
+        self.assertEqual(json.loads(result.stdout)["words"], 2)
+
+    def test_top(self):
+        self.assertEqual(top_words(b"a bb bb ccc", 5, 2), [("bb", 2), ("ccc", 1)])
+        result = run(["--top", "5", "--min-length", "4"], stdin=b"aa bbbb Bbbb cc\n")
+        self.assertEqual(result.stdout.decode(), "2 bbbb\n")
+
+    def test_invalid_values_are_usage_errors(self):
+        for args in (["--min-length"], ["--min-length", "0"], ["--min-length", "x"],
+                     ["--min-length", "-2"], ["--min-length", "1", "--min-length", "2"],
+                     ["--min-length", "1", "a", "b"], ["--bytes", "--min-length", "2"]):
+            with self.subTest(args):
+                result = run(args)
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, b"")
+                self.assertTrue(result.stderr.startswith(b"usage:"))
+
+
 class LegacyArgumentTests(unittest.TestCase):
     def test_two_files_keep_original_usage(self):
         result = run(["a", "b"])
