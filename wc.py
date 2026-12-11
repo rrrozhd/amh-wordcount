@@ -2,6 +2,8 @@
 
 Usage:
     python wc.py FILE   prints "LINES WORDS CHARS FILE"
+    python wc.py FILE FILE...
+                        prints one line per file and a final "total" line
     python wc.py        reads standard input and prints "LINES WORDS CHARS"
     python wc.py --words [FILE]
                         prints only the word count
@@ -9,10 +11,13 @@ Usage:
                         prints the N most frequent words as "COUNT WORD" lines
     python wc.py --bytes [FILE]
                         prints only the byte count
+    python wc.py --version
+                        prints "wc.py 1.0"
     python wc.py --json [--top N] [FILE]
                         prints counts and optional top words as one JSON object
     python wc.py --min-length N [--top N] [--json] [FILE]
                         counts only words of at least N characters
+    python wc.py --help prints this usage and exits
 """
 
 import json
@@ -156,6 +161,12 @@ def _main_with_options(args):
 
 def main(argv=None):
     args = sys.argv[1:] if argv is None else argv
+    if "--help" in args:
+        print(__doc__.rstrip())
+        return 0
+    if "--version" in args:
+        print("wc.py 1.0")
+        return 0
     if "--words" in args:
         paths = [arg for arg in args if arg != "--words"]
         if (args.count("--words") != 1 or len(paths) > 1
@@ -181,8 +192,18 @@ def main(argv=None):
     if _uses_options(args):
         return _main_with_options(args)
     if len(args) > 1:
-        print("usage: python wc.py [FILE]", file=sys.stderr)
-        return 2
+        status = 0
+        total = [0, 0, 0]
+        for path in args:
+            data, err = _read(path)
+            if err is not None:
+                status = err
+                continue
+            counts = count(data)
+            total = [t + c for t, c in zip(total, counts)]
+            print(*counts, path)
+        print(*total, "total")
+        return status
     if args:
         path = args[0]
         try:
