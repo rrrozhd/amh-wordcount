@@ -273,11 +273,149 @@ class UniqueTests(unittest.TestCase):
         self.assertEqual(result.stdout, b"")
 
 
+class VersionTests(unittest.TestCase):
+    def test_version_output_and_exit_code(self):
+        r = run(["--version"])
+        self.assertEqual(r.returncode, 0)
+        self.assertEqual(r.stdout, b"wc.py 1.0\n")
+        self.assertEqual(r.stderr, b"")
+
+    def test_version_ignores_stdin(self):
+        r = run(["--version"], stdin=b"some words here\n")
+        self.assertEqual(r.stdout, b"wc.py 1.0\n")
+
+
+class HelpTests(unittest.TestCase):
+    def test_help_names_every_option_and_exits_zero(self):
+        r = run(["--help"])
+        self.assertEqual(r.returncode, 0)
+        out = r.stdout.decode()
+        for name in ("--top", "--json", "--bytes", "--min-length",
+                     "--version", "--help", "FILE"):
+            self.assertIn(name, out)
+
+
+class BytesTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def test_file_counts_bytes_not_characters(self):
+        path = os.path.join(self.tmp.name, "f.txt")
+        with open(path, "wb") as f:
+            f.write("héllo wörld\n".encode("utf-8"))
+        for args in (["--bytes", path], [path, "--bytes"]):
+            result = run(args)
+            self.assertEqual(result.returncode, 0)
+            self.assertEqual(result.stdout.decode(), "14\n")
+            self.assertEqual(result.stderr, b"")
+
+    def test_stdin(self):
+        result = run(["--bytes"], stdin="é\r\n".encode("utf-8"))
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout.decode(), "4\n")
+
+    def test_empty_input(self):
+        self.assertEqual(run(["--bytes"]).stdout.decode(), "0\n")
+        path = os.path.join(self.tmp.name, "empty.txt")
+        open(path, "wb").close()
+        self.assertEqual(run(["--bytes", path]).stdout.decode(), "0\n")
+
+    def test_missing_file(self):
+        path = os.path.join(self.tmp.name, "nope.txt")
+        result = run(["--bytes", path])
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, b"")
+        self.assertIn(path, result.stderr.decode())
+
+    def test_bad_arguments(self):
+        for args in (["--bytes", "a", "b"], ["--bytes", "--bytes"],
+                     ["--bytes", "--json"]):
+            with self.subTest(args):
+                result = run(args)
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, b"")
+                self.assertTrue(result.stderr.startswith(b"usage:"))
+
+
+class MinLengthTests(unittest.TestCase):
+    TEXT = "a bb ccc dddd héé\nee ffff\n".encode("utf-8")
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.path = os.path.join(self.tmp.name, "f.txt")
+        with open(self.path, "wb") as f:
+            f.write(self.TEXT)
+
+    def test_count_function(self):
+        self.assertEqual(count(self.TEXT)[1], 7)
+        self.assertEqual(count(self.TEXT, 3)[1], 4)
+        self.assertEqual(count(self.TEXT, 3)[0], 2)
+        self.assertEqual(count(self.TEXT, 3)[2], count(self.TEXT)[2])
+        self.assertEqual(count(self.TEXT, 99)[1], 0)
+
+    def test_file_plain(self):
+        result = run(["--min-length", "3", self.path])
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout.decode(), f"2 4 {len(self.TEXT.decode())} {self.path}\n")
+
+    def test_stdin_and_equals_form(self):
+        result = run(["--min-length=4"], stdin=self.TEXT)
+        self.assertEqual(result.stdout.decode().split(), ["2", "2", "26"])
+
+    def test_multibyte_length_is_in_characters(self):
+        self.assertEqual(count("éé ab\n".encode(), 2)[1], 2)
+        self.assertEqual(count("éé ab\n".encode(), 3)[1], 0)
+
+    def test_json(self):
+        result = run(["--json", "--min-length", "4", self.path])
+        self.assertEqual(json.loads(result.stdout)["words"], 2)
+
+    def test_top(self):
+        self.assertEqual(top_words(b"a bb bb ccc", 5, 2), [("bb", 2), ("ccc", 1)])
+        result = run(["--top", "5", "--min-length", "4"], stdin=b"aa bbbb Bbbb cc\n")
+        self.assertEqual(result.stdout.decode(), "2 bbbb\n")
+
+    def test_invalid_values_are_usage_errors(self):
+        for args in (["--min-length"], ["--min-length", "0"], ["--min-length", "x"],
+                     ["--min-length", "-2"], ["--min-length", "1", "--min-length", "2"],
+                     ["--min-length", "1", "a", "b"], ["--bytes", "--min-length", "2"]):
+            with self.subTest(args):
+                result = run(args)
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, b"")
+                self.assertTrue(result.stderr.startswith(b"usage:"))
+
+
 class LegacyArgumentTests(unittest.TestCase):
-    def test_two_files_keep_original_usage(self):
-        result = run(["a", "b"])
-        self.assertEqual(result.returncode, 2)
-        self.assertEqual(result.stderr.decode(), "usage: python wc.py [FILE]\n")
+    def test_two_files_print_lines_and_total(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            a = os.path.join(tmp, "a.txt")
+            b = os.path.join(tmp, "b.txt")
+            with open(a, "wb") as f:
+                f.write(b"one two\n")
+            with open(b, "wb") as f:
+                f.write(b"three\nfour five six\n")
+            result = run([a, b])
+            self.assertEqual(result.returncode, 0)
+            self.assertEqual(result.stdout.decode(),
+                             f"1 2 8 {a}\n2 4 20 {b}\n3 6 28 total\n")
+            self.assertEqual(result.stderr, b"")
+            single = run([a]).stdout.decode()
+            self.assertNotIn("total", single)
+
+    def test_missing_file_among_several(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            a = os.path.join(tmp, "a.txt")
+            missing = os.path.join(tmp, "nope.txt")
+            with open(a, "wb") as f:
+                f.write(b"one two\n")
+            result = run([missing, a])
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(result.stdout.decode(),
+                             f"1 2 8 {a}\n1 2 8 total\n")
+            self.assertIn(missing, result.stderr.decode())
 
     def test_dash_prefixed_filename_is_still_a_file(self):
         with tempfile.TemporaryDirectory() as tmp:
