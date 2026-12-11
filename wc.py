@@ -5,6 +5,8 @@ Usage:
     python wc.py        reads standard input and prints "LINES WORDS CHARS"
     python wc.py --top N [FILE]
                         prints the N most frequent words as "COUNT WORD" lines
+    python wc.py --bytes [FILE]
+                        prints only the byte count
     python wc.py --json [--top N] [FILE]
                         prints counts and optional top words as one JSON object
     python wc.py --lines [FILE]
@@ -133,6 +135,16 @@ def _main_with_options(args):
 
 def main(argv=None):
     args = sys.argv[1:] if argv is None else argv
+    if "--bytes" in args:
+        rest = [a for a in args if a != "--bytes"]
+        if len(args) - len(rest) > 1 or len(rest) > 1 or _uses_options(rest):
+            print("usage: python wc.py --bytes [FILE]", file=sys.stderr)
+            return 2
+        data, status = _read(rest[0] if rest else None)
+        if status is not None:
+            return status
+        print(len(data))
+        return 0
     if _uses_options(args):
         return _main_with_options(args)
     if len(args) > 1:

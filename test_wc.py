@@ -299,6 +299,49 @@ class LinesCliTests(unittest.TestCase):
         self.assertEqual(result.stderr, b"usage: python wc.py [--lines] [FILE]\n")
 
 
+class BytesTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def test_file_counts_bytes_not_characters(self):
+        path = os.path.join(self.tmp.name, "f.txt")
+        with open(path, "wb") as f:
+            f.write("héllo wörld\n".encode("utf-8"))
+        for args in (["--bytes", path], [path, "--bytes"]):
+            result = run(args)
+            self.assertEqual(result.returncode, 0)
+            self.assertEqual(result.stdout.decode(), "14\n")
+            self.assertEqual(result.stderr, b"")
+
+    def test_stdin(self):
+        result = run(["--bytes"], stdin="é\r\n".encode("utf-8"))
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout.decode(), "4\n")
+
+    def test_empty_input(self):
+        self.assertEqual(run(["--bytes"]).stdout.decode(), "0\n")
+        path = os.path.join(self.tmp.name, "empty.txt")
+        open(path, "wb").close()
+        self.assertEqual(run(["--bytes", path]).stdout.decode(), "0\n")
+
+    def test_missing_file(self):
+        path = os.path.join(self.tmp.name, "nope.txt")
+        result = run(["--bytes", path])
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, b"")
+        self.assertIn(path, result.stderr.decode())
+
+    def test_bad_arguments(self):
+        for args in (["--bytes", "a", "b"], ["--bytes", "--bytes"],
+                     ["--bytes", "--json"]):
+            with self.subTest(args):
+                result = run(args)
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, b"")
+                self.assertTrue(result.stderr.startswith(b"usage:"))
+
+
 class LegacyArgumentTests(unittest.TestCase):
     def test_two_files_keep_original_usage(self):
         result = run(["a", "b"])
