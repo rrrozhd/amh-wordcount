@@ -5,6 +5,8 @@ Usage:
     python wc.py FILE FILE...
                         prints one line per file and a final "total" line
     python wc.py        reads standard input and prints "LINES WORDS CHARS"
+    python wc.py --words [FILE]
+                        prints only the word count
     python wc.py --top N [FILE]
                         prints the N most frequent words as "COUNT WORD" lines
     python wc.py --bytes [FILE]
@@ -164,6 +166,18 @@ def main(argv=None):
         return 0
     if "--version" in args:
         print("wc.py 1.0")
+        return 0
+    if "--words" in args:
+        paths = [arg for arg in args if arg != "--words"]
+        if (args.count("--words") != 1 or len(paths) > 1
+                or "--lines" in paths or "--bytes" in paths
+                or _uses_options(paths)):
+            print("usage: python wc.py --words [FILE]", file=sys.stderr)
+            return 2
+        data, status = _read(paths[0] if paths else None)
+        if status is not None:
+            return status
+        print(count(data)[1])
         return 0
     if "--bytes" in args:
         rest = [a for a in args if a != "--bytes"]

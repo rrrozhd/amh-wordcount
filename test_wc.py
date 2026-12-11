@@ -79,6 +79,43 @@ class CliTests(unittest.TestCase):
         self.assertEqual(result.stdout, b"")
         self.assertIn(path, result.stderr.decode())
 
+    def test_words_file(self):
+        path = self.write(b"one\ttwo\nthree")
+        for args in (["--words", path], [path, "--words"]):
+            with self.subTest(args=args):
+                result = run(args)
+                self.assertEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, b"3\n")
+                self.assertEqual(result.stderr, b"")
+
+    def test_words_stdin(self):
+        result = run(["--words"], stdin=b"one\ttwo\nthree")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, b"3\n")
+        self.assertEqual(result.stderr, b"")
+
+    def test_words_empty_input(self):
+        result = run(["--words"])
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, b"0\n")
+        self.assertEqual(result.stderr, b"")
+
+    def test_words_missing_file(self):
+        path = os.path.join(self.tmp.name, "missing.txt")
+        result = run(["--words", path])
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, b"")
+        self.assertIn(path, result.stderr.decode())
+
+    def test_words_conflicting_options(self):
+        for option in (["--lines"], ["--top", "2"], ["--top=2"], ["--json"]):
+            for args in (["--words", *option], [*option, "--words"]):
+                with self.subTest(args=args):
+                    result = run(args)
+                    self.assertEqual(result.returncode, 2)
+                    self.assertEqual(result.stdout, b"")
+                    self.assertIn(b"usage:", result.stderr)
+
     def test_json_file_matches_plain_counts(self):
         cases = {**CASES, "utf8 and invalid byte": "héllo\r\nWörld ".encode() + b"\xff"}
         for name, data in cases.items():
