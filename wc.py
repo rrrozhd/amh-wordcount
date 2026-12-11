@@ -9,12 +9,15 @@ Usage:
                         prints the N most frequent words as "COUNT WORD" lines
     python wc.py --bytes [FILE]
                         prints only the byte count
+    python wc.py --version
+                        prints "wc.py 1.0"
     python wc.py --json [--top N] [FILE]
                         prints counts and optional top words as one JSON object
     python wc.py --chars [FILE]
                         prints only the character count
     python wc.py --min-length N [--top N] [--json] [FILE]
                         counts only words of at least N characters
+    python wc.py --help prints this usage and exits
 """
 
 import json
@@ -176,6 +179,12 @@ def _main_chars(args):
 
 def main(argv=None):
     args = sys.argv[1:] if argv is None else argv
+    if "--help" in args:
+        print(__doc__.rstrip())
+        return 0
+    if "--version" in args:
+        print("wc.py 1.0")
+        return 0
     if "--chars" in args:
         return _main_chars(args)
     if "--bytes" in args:

@@ -23,5 +23,46 @@ parser feeds `_main_with_options()`, which reads once and selects plain top outp
 or JSON; `top_words()` supplies the ranking for either format. Without the new
 options, `main()` retains the original argument handling and output.
 
+## Options
+
+Examples use `a.txt` containing `a bb ccc` and `hi there` on two lines (18 bytes),
+and `b.txt` containing `one two`.
+
+`--bytes` prints only the byte count:
+
+```sh
+$ python wc.py --bytes a.txt
+18
+```
+
+`--min-length N` counts only words of at least N characters:
+
+```sh
+$ python wc.py --min-length 3 a.txt
+2 2 18 a.txt
+```
+
+Several files print one line each, then a `total` line:
+
+```sh
+$ python wc.py a.txt b.txt
+2 5 18 a.txt
+1 2 8 b.txt
+3 7 26 total
+```
+
+`--version` prints the version:
+
+```sh
+$ python wc.py --version
+wc.py 1.0
+```
+
+`--help` prints usage naming every option:
+
+```sh
+$ python wc.py --help
+```
+
 Argument errors return 2 and file errors return 1, with diagnostics on stderr.
 There are no dependencies to install or build steps: run `wc.py` directly.
