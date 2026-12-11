@@ -13,6 +13,8 @@ Usage:
                         prints "wc.py 1.0"
     python wc.py --json [--top N] [FILE]
                         prints counts and optional top words as one JSON object
+    python wc.py --lines [FILE]
+                        prints only the line count
     python wc.py --min-length N [--top N] [--json] [FILE]
                         counts only words of at least N characters
     python wc.py --help prints this usage and exits
@@ -62,20 +64,22 @@ def top_words(data, n, min_length=1):
 
 
 OPTIONS_USAGE = "usage: python wc.py [--top N] [--json] [--min-length N] [FILE]"
+LINES_USAGE = "usage: python wc.py [--lines] [FILE]"
 
 
 def _uses_options(args):
-    return any(a in ("--top", "--json", "--min-length") or a.startswith(
+    return any(a in ("--lines", "--top", "--json", "--min-length") or a.startswith(
         ("--top=", "--min-length=")) for a in args)
 
 
 def _parse_options(args):
-    """Return (top, path, as_json, min_length) for option arguments, or None
-    if invalid."""
+    """Return (top, path, as_json, min_length, line_only) for option
+    arguments, or None if invalid."""
     top = None
     min_length = None
     path = None
     as_json = False
+    line_only = False
     i = 0
     while i < len(args):
         arg = args[i]
@@ -113,12 +117,14 @@ def _parse_options(args):
                 return None
         elif arg == "--json":
             as_json = True
+        elif arg == "--lines":
+            line_only = True
         elif path is None:
             path = arg
         else:
             return None
         i += 1
-    return top, path, as_json, min_length
+    return top, path, as_json, min_length, line_only
 
 
 def _read(path):
@@ -136,13 +142,20 @@ def _read(path):
 def _main_with_options(args):
     parsed = _parse_options(args)
     if parsed is None:
-        print(OPTIONS_USAGE, file=sys.stderr)
+        usage = LINES_USAGE if any(a == "--lines" for a in args) else OPTIONS_USAGE
+        print(usage, file=sys.stderr)
         return 2
-    top, path, as_json, min_length = parsed
+    top, path, as_json, min_length, line_only = parsed
+    if line_only and (as_json or top is not None or min_length is not None):
+        print(LINES_USAGE, file=sys.stderr)
+        return 2
     min_length = 1 if min_length is None else min_length
     data, status = _read(path)
     if status is not None:
         return status
+    if line_only:
+        print(count(data)[0])
+        return 0
     if as_json:
         lines, words, chars = count(data, min_length)
         result = {"lines": lines, "words": words, "chars": chars, "file": path}
