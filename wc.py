@@ -7,15 +7,29 @@ Usage:
                         prints only the word count
     python wc.py --top N [FILE]
                         prints the N most frequent words as "COUNT WORD" lines
+    python wc.py --bytes [FILE]
+                        prints only the byte count
     python wc.py --json [--top N] [FILE]
                         prints counts and optional top words as one JSON object
+    python wc.py --min-length N [--top N] [--json] [FILE]
+                        counts only words of at least N characters
 """
 
 import json
 import sys
 
 
-def count(data):
+def _words(data, min_length):
+    """Return the whitespace-separated tokens, as raw bytes, of at least
+    min_length characters (decoded as UTF-8)."""
+    tokens = data.split()
+    if min_length <= 1:
+        return tokens
+    return [t for t in tokens
+            if len(t.decode("utf-8", errors="replace")) >= min_length]
+
+
+def count(data, min_length=1):
     """Return (lines, words, chars) for raw bytes.
 
     Lines are newline characters, so a final line without a newline adds
@@ -24,12 +38,12 @@ def count(data):
     returns are kept, so CRLF counts as two characters.
     """
     lines = data.count(b"\n")
-    words = len(data.split())
+    words = len(_words(data, min_length))
     chars = len(data.decode("utf-8", errors="replace"))
     return lines, words, chars
 
 
-def top_words(data, n):
+def top_words(data, n, min_length=1):
     """Return the n most frequent words of raw bytes as (word, count) pairs.
 
     Words are the same whitespace-separated tokens count() uses, decoded as
@@ -37,23 +51,26 @@ def top_words(data, n):
     count, highest first, with ties in alphabetical order.
     """
     counts = {}
-    for token in data.split():
+    for token in _words(data, min_length):
         word = token.decode("utf-8", errors="replace").lower()
         counts[word] = counts.get(word, 0) + 1
     ranked = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
     return ranked[:n]
 
 
-OPTIONS_USAGE = "usage: python wc.py [--top N] [--json] [FILE]"
+OPTIONS_USAGE = "usage: python wc.py [--top N] [--json] [--min-length N] [FILE]"
 
 
 def _uses_options(args):
-    return any(a in ("--top", "--json") or a.startswith("--top=") for a in args)
+    return any(a in ("--top", "--json", "--min-length") or a.startswith(
+        ("--top=", "--min-length=")) for a in args)
 
 
 def _parse_options(args):
-    """Return (top, path, as_json) for option arguments, or None if invalid."""
+    """Return (top, path, as_json, min_length) for option arguments, or None
+    if invalid."""
     top = None
+    min_length = None
     path = None
     as_json = False
     i = 0
@@ -75,6 +92,22 @@ def _parse_options(args):
                 return None
             if top < 1:
                 return None
+        elif arg == "--min-length" or arg.startswith("--min-length="):
+            if min_length is not None:
+                return None
+            if arg == "--min-length":
+                if i + 1 >= len(args):
+                    return None
+                value = args[i + 1]
+                i += 1
+            else:
+                value = arg[len("--min-length="):]
+            try:
+                min_length = int(value)
+            except ValueError:
+                return None
+            if min_length < 1:
+                return None
         elif arg == "--json":
             as_json = True
         elif path is None:
@@ -82,7 +115,7 @@ def _parse_options(args):
         else:
             return None
         i += 1
-    return top, path, as_json
+    return top, path, as_json, min_length
 
 
 def _read(path):
@@ -102,18 +135,21 @@ def _main_with_options(args):
     if parsed is None:
         print(OPTIONS_USAGE, file=sys.stderr)
         return 2
-    top, path, as_json = parsed
+    top, path, as_json, min_length = parsed
+    min_length = 1 if min_length is None else min_length
     data, status = _read(path)
     if status is not None:
         return status
     if as_json:
-        lines, words, chars = count(data)
+        lines, words, chars = count(data, min_length)
         result = {"lines": lines, "words": words, "chars": chars, "file": path}
         if top is not None:
-            result["top"] = top_words(data, top)
+            result["top"] = top_words(data, top, min_length)
         print(json.dumps(result))
+    elif top is None:
+        print(*count(data, min_length), *([path] if path is not None else []))
     else:
-        for word, n in top_words(data, top):
+        for word, n in top_words(data, top, min_length):
             print(n, word)
     return 0
 
@@ -123,13 +159,24 @@ def main(argv=None):
     if "--words" in args:
         paths = [arg for arg in args if arg != "--words"]
         if (args.count("--words") != 1 or len(paths) > 1
-                or "--lines" in paths or _uses_options(paths)):
+                or "--lines" in paths or "--bytes" in paths
+                or _uses_options(paths)):
             print("usage: python wc.py --words [FILE]", file=sys.stderr)
             return 2
         data, status = _read(paths[0] if paths else None)
         if status is not None:
             return status
         print(count(data)[1])
+        return 0
+    if "--bytes" in args:
+        rest = [a for a in args if a != "--bytes"]
+        if len(args) - len(rest) > 1 or len(rest) > 1 or _uses_options(rest):
+            print("usage: python wc.py --bytes [FILE]", file=sys.stderr)
+            return 2
+        data, status = _read(rest[0] if rest else None)
+        if status is not None:
+            return status
+        print(len(data))
         return 0
     if _uses_options(args):
         return _main_with_options(args)
