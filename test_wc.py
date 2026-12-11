@@ -6,7 +6,7 @@ import sys
 import tempfile
 import unittest
 
-from wc import count, top_words
+from wc import count, longest_line, top_words
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WC_PY = os.path.join(HERE, "wc.py")
@@ -334,6 +334,59 @@ class MinLengthTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 2)
                 self.assertEqual(result.stdout, b"")
                 self.assertTrue(result.stderr.startswith(b"usage:"))
+
+
+class LongestLineTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def test_function(self):
+        self.assertEqual(longest_line(b""), 0)
+        self.assertEqual(longest_line(b"ab\nabcd\nabc"), 4)
+        self.assertEqual(longest_line(b"abc\n\n"), 3)
+        self.assertEqual(longest_line("héllo\n".encode()), 5)
+        self.assertEqual(longest_line(b"ab\r\n"), 3)
+
+    def test_file(self):
+        path = os.path.join(self.tmp.name, "in.txt")
+        with open(path, "wb") as f:
+            f.write(b"short\nthe longest line\nmid line\n")
+        result = run(["--longest-line", path])
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout.decode(), "16\n")
+        self.assertEqual(result.stderr, b"")
+
+    def test_stdin(self):
+        result = run(["--longest-line"], stdin="héllo\nab".encode())
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout.decode(), "5\n")
+
+    def test_empty_input(self):
+        result = run(["--longest-line"], stdin=b"")
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(result.stdout.decode(), "0\n")
+
+    def test_missing_file(self):
+        path = os.path.join(self.tmp.name, "missing.txt")
+        result = run(["--longest-line", path])
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, b"")
+        self.assertIn(path, result.stderr.decode())
+
+    def test_refused_combinations(self):
+        for args in (["--longest-line", "--top", "2"], ["--json", "--longest-line"],
+                     ["--top=2", "--longest-line", "--json"]):
+            with self.subTest(args=args):
+                result = run(args, stdin=b"a b\n")
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, b"")
+                self.assertIn(b"cannot be combined", result.stderr)
+
+    def test_extra_argument_is_usage_error(self):
+        result = run(["--longest-line", "a", "b"])
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, b"")
 
 
 class LegacyArgumentTests(unittest.TestCase):
